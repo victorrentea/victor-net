@@ -26,6 +26,18 @@ final class ClipSyncTests: XCTestCase {
         XCTAssertNil(ClipCrypto.open(flipped, key: key))
     }
 
+    func testASpacedIbanReachesThePhoneWithoutSpaces() {
+        XCTAssertEqual(ClipPolicy.forPhone("RO49 AAAA 1B31 0075 9384 0000"), "RO49AAAA1B31007593840000")
+        XCTAssertEqual(ClipPolicy.forPhone(" DE89 3704 0044 0532 0130 00\n"), "DE89370400440532013000")
+    }
+
+    func testAnythingElseReachesThePhoneAsCopied() {
+        for text in ["RO49AAAA1B31007593840000", "hello world", "RO49 AAAA", "4111 1111 1111 1111",
+                     "RO49 AAAA 1B31 0075 9384 0000 is my account"] {
+            XCTAssertEqual(ClipPolicy.forPhone(text), text)
+        }
+    }
+
     func testAKeyMustBeSixtyFourHexDigits() {
         XCTAssertNil(ClipCrypto.key(hex: "abcd"))
         XCTAssertNil(ClipCrypto.key(hex: String(repeating: "zz", count: 32)))

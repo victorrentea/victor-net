@@ -85,6 +85,17 @@ enum ClipPolicy {
         return throwaway.isDisjoint(with: types)
     }
 
+    /// An IBAN copied with its groups spaced (`RO49 AAAA 1B31 …`) reaches the phone in one piece:
+    /// banking apps there refuse or cut the spaced form (Victor, 4 Dec 2026). Only the phone's copy
+    /// changes; this Mac's clipboard keeps what was copied.
+    static func forPhone(_ text: String) -> String {
+        let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard trimmed.contains(" "),
+              trimmed.range(of: #"^[A-Z]{2}[0-9]{2}(?: ?[A-Z0-9]){11,30}$"#, options: .regularExpression) != nil
+        else { return text }
+        return trimmed.replacingOccurrences(of: " ", with: "")
+    }
+
     static func believable(_ clip: ClipEnvelope, now: Date, seen: [String]) -> Bool {
         let age = abs(now.timeIntervalSince1970 - Double(clip.ts) / 1000)
         return clip.from == "phone" && age < maxAge && !seen.contains(clip.id)
@@ -196,7 +207,7 @@ final class ClipSync {
         guard ClipPolicy.shouldSend(text: text, types: pasteboard.types?.map(\.rawValue) ?? [], lastSynced: lastSynced),
               let text, let key else { return }
         lastSynced = text
-        let clip = ClipEnvelope(id: UUID().uuidString, ts: Int64(Date().timeIntervalSince1970 * 1000), from: "mac", text: text)
+        let clip = ClipEnvelope(id: UUID().uuidString, ts: Int64(Date().timeIntervalSince1970 * 1000), from: "mac", text: ClipPolicy.forPhone(text))
         guard let sealed = try? ClipCrypto.seal(clip, key: key) else { return }
         send(sealed)
     }

@@ -38,6 +38,8 @@
   since any app on the phone can Share one; `FILES_FROM_PHONE=auto` in the config takes them
   unasked. A screenshot for the clipboard is not asked about. Saved files are quarantined in
   `~/Downloads` like a browser download, and their names lose control and right-to-left characters.
+- **An IBAN copied with spaces** (`RO49 AAAA 1B31 …`) reaches the phone without them
+  (`ClipPolicy.forPhone`); the Mac's own clipboard keeps the spaced form.
 - **The clipboard itself is text only**; files have their own way, below. **No Bluetooth phone →
   Mac**: this Mac publishes no RFCOMM service, and the phone's own second service never worked (see
   `victor-phone-addons/CLAUDE.md`).
