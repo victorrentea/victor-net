@@ -5,6 +5,7 @@ import XCTest
 final class ChimeKindTests: XCTestCase {
     func testEachWalkieSoundHasItsKind() {
         XCTAssertEqual(PhoneMediaPause.chimeKind(file: "chat-voice-on.wav"), "bound")
+        XCTAssertEqual(PhoneMediaPause.chimeKind(file: "roger-beep.wav"), "beep")
         XCTAssertEqual(PhoneMediaPause.chimeKind(file: "chat-voice-off.wav"), "close")
         XCTAssertEqual(PhoneMediaPause.chimeKind(file: "cancel-tear.wav"), "cancel")
     }
