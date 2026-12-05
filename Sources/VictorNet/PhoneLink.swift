@@ -319,8 +319,8 @@ final class PhoneLink {
     }
 
     /// Walkie Talkie's radio squelch in the phone's headphones — `PhoneMediaPause`. Main thread.
-    func chime(bound: Bool, done: @escaping (Data?, String?) -> Void) {
-        get("/chime?k=\(bound ? "bound" : "plain")", timeout: 2, done: done)
+    func chime(kind: String, done: @escaping (Data?, String?) -> Void) {
+        get("/chime?k=\(kind)", timeout: 2, done: done)
     }
 
     /// Stops the phone's hotspot; on it, the answer may be lost with the link. Main thread.

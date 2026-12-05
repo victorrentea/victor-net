@@ -112,7 +112,7 @@ final class PhoneMediaPause {
     /// the audio on the phone, could you pass the radio scratch into the mobile app? So it
     /// plays on the phone, on the headphones, because that means I'm usually wearing
     /// them"*). Walkie Talkie posts `ro.victorrentea.walkie.squelch` (`file`: which radio)
-    /// whenever its `Radio Squelch` plays; this forwards it as `/chime?k=plain|bound`. The
+    /// whenever its `Radio Squelch` plays; this forwards it as `/chime?k=bound|close|cancel|plain`. The
     /// phone decides whether he is wearing them — music playing, or paused by this very
     /// dictation — and stays silent otherwise. Its own request, not folded into `/media`:
     /// the two signals come from two apps a few milliseconds apart, in either order. Over
@@ -124,11 +124,24 @@ final class PhoneMediaPause {
         squelchObserver = DistributedNotificationCenter.default().addObserver(
             forName: Self.squelchNote, object: nil, queue: .main
         ) { [weak self] note in
-            let bound = (note.userInfo?["file"] as? String) == "chat-voice-on.wav"
-            self?.phone.chime(bound: bound) { data, error in
+            let kind = Self.chimeKind(file: note.userInfo?["file"] as? String)
+            self?.phone.chime(kind: kind) { data, error in
                 let answer = data.flatMap { String(data: $0, encoding: .utf8) } ?? ""
-                netInfo("📻 squelch → phone (\(bound ? "bound" : "plain")): \(error ?? answer)")
+                netInfo("📻 squelch → phone (\(kind)): \(error ?? answer)")
             }
+        }
+    }
+
+    /// **The phone plays Walkie's three sounds** (2026-12-05, Victor: start, end and cancel *"să fie
+    /// și pe telefon"*): the roger opening (`bound`), its falling mirror (`close`), the paper tear
+    /// (`cancel`). Any other file is the old `plain` squelch. `bound` keeps its old name so a phone
+    /// not yet updated still plays the right opening; it plays `plain` for the two new kinds.
+    static func chimeKind(file: String?) -> String {
+        switch file {
+        case "chat-voice-on.wav": return "bound"
+        case "chat-voice-off.wav": return "close"
+        case "cancel-tear.wav": return "cancel"
+        default: return "plain"
         }
     }
 
