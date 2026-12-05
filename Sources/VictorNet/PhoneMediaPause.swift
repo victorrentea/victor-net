@@ -142,7 +142,8 @@ final class PhoneMediaPause {
         // The bound terminal's opening: the beeps alone, no squelch (2026-12-05).
         case "roger-beep.wav": return "beep"
         case "chat-voice-off.wav": return "close"
-        case "cancel-tear.wav": return "cancel"
+        // The error beep since 2026-12-06; the tear for a Walkie not yet updated.
+        case "cancel-error.wav", "cancel-tear.wav": return "cancel"
         default: return "plain"
         }
     }
