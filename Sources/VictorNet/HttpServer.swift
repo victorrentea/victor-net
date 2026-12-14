@@ -30,6 +30,12 @@ import Network
 ///   GET /test/icon?look=away3|away-low|hotspot-gauge|hotspot-red|airplane|filling0.4 → that menu bar look (or the current one) 8×, light and dark, to a PNG
 ///   GET /test/menu/render              → the hotspot button's states and the menu's rows drawn to a PNG
 ///   GET /test/menu/open?close=4        → open the menu as a click would, closing itself
+///   GET /test/calls/state              → 📞 the call inbox (route, last poll, errors), the transcriber (queue, current), the recent calls
+///   GET /test/calls/poll               → ask the phone's /calls now
+///   GET /test/calls/menu               → the 📞 Calls submenu's titles, built as if opened
+///   GET /test/calls/retry?id=<id>      → a ⚠️ call transcribed again
+///   GET /test/calls/transcribe?path=<m4a> → the pipeline on a local file: copied to <calls>/test/, transcribed there
+///   GET /test/calls/toast?name=…&words=…&png=1 → the "Call with … - N words" overlay without a call
 final class HttpServer {
     static let port: UInt16 = 55126
 

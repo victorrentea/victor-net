@@ -15,6 +15,7 @@ macOS's own item again. Extracted from
 | [docs/victor-net.md](docs/victor-net.md) | the icon, `PhoneLink` (signal every 5 s over the hotspot), the menu: this network + the SIMs (5 s average, best of the hour), latency probe, ⚡ speed test |
 | [docs/hotspot-fallback.md](docs/hotspot-fallback.md) | 🛜 asking the phone for its hotspot when offline (Bluetooth as the trigger, the Samsung routine, the home geofence) |
 | [docs/clipboard.md](docs/clipboard.md) | 📋 the clipboard shared with the phone: the three ways, the mailbox, `CLIP_KEY` |
+| [docs/calls.md](docs/calls.md) | 📞 calls recorded on the phone: fetched over USB (`adb forward`) or the phone's network, transcribed locally (`tools/calls/call_transcribe.py`, mlx-whisper), Victor / Other by loudness + voiceprint, the 📞 Calls submenu, the "Call with … - N words" overlay |
 | [docs/roaming-warning.md](docs/roaming-warning.md) | 📶 roaming allowance: the phone's reading, the reserve, the meter, ⏸ Pause Claude (`~/.victor-net/roaming-data.json`, read by `~/.claude/hooks/roaming-gate.sh`) |
 
 - **Build**: `swift build && swift test`

@@ -253,6 +253,12 @@ final class StatusMenu: NSObject, NSMenuDelegate {
         speed.image = NSImage(systemSymbolName: "bolt.fill", accessibilityDescription: "Speed test")
         menu.addItem(speed)
 
+        // 📞 The phone's recorded calls (docs/calls.md).
+        if Config.hasPhone, let item = callsItem() {
+            menu.addItem(.separator())
+            menu.addItem(item)
+        }
+
         // Everything about roaming, together.
         if Config.hasPhone {
             menu.addItem(.separator())
@@ -833,6 +839,79 @@ final class StatusMenu: NSObject, NSMenuDelegate {
         return [left1, row]
     }
 
+    // MARK: - 📞 Calls
+
+    /// The calls on disk, newest first (`CallTranscriber.recent`).
+    var calls: (() -> [CallEntry])?
+    var onCallRetry: ((CallEntry) -> Void)?
+    var openCallsFolder: (() -> Void)?
+
+    /// `📞 Calls ›` with the last 15: a click opens the transcript; held ⌥ it plays the audio,
+    /// ⌘ reveals it in Finder. ⏳ = still transcribing (a click plays it), ⚠️ = failed (a click
+    /// tries again, the reason in its tooltip). Native items: a submenu of drawn rows would need
+    /// their own highlight and keys for nothing.
+    func callsItem() -> NSMenuItem? {
+        guard let calls else { return nil }
+        let entries = calls()
+        let item = NSMenuItem(title: "Calls", action: nil, keyEquivalent: "")
+        item.image = NSImage(systemSymbolName: "phone.fill", accessibilityDescription: "Calls")
+        let sub = NSMenu()
+        sub.autoenablesItems = false
+        if entries.isEmpty { sub.addItem(info("No calls recorded yet")) }
+        for e in entries {
+            let main = callAction(CallMenuPolicy.title(e), e) { [weak self] e in
+                switch e.state {
+                case .done: NSWorkspace.shared.open(e.files.transcript)
+                case .failed: self?.onCallRetry?(e)
+                case .queued, .transcribing: NSWorkspace.shared.open(e.audio)
+                }
+            }
+            switch e.state {
+            case .failed(let why): main.toolTip = "Transcription failed — click to try again.\n\(why.prefix(400))"
+            case .queued, .transcribing: main.toolTip = "Transcribing… — click to play the audio"
+            case .done: main.toolTip = e.meta.number.map { "\($0) — click for the transcript" }
+            }
+            sub.addItem(main)
+            let play = callAction("▶︎ Play " + CallMenuPolicy.title(e), e) { NSWorkspace.shared.open($0.audio) }
+            play.isAlternate = true
+            play.keyEquivalentModifierMask = [.option]
+            sub.addItem(play)
+            let reveal = callAction("Reveal in Finder: " + CallMenuPolicy.title(e), e) {
+                NSWorkspace.shared.activateFileViewerSelecting([$0.audio])
+            }
+            reveal.isAlternate = true
+            reveal.keyEquivalentModifierMask = [.command]
+            sub.addItem(reveal)
+        }
+        sub.addItem(.separator())
+        sub.addItem(info("⌥ ▶︎ play the audio · ⌘ reveal in Finder"))
+        let folder = NSMenuItem(title: "Open Calls Folder", action: #selector(openCallsFolderAction), keyEquivalent: "")
+        folder.target = self
+        sub.addItem(folder)
+        item.submenu = sub
+        return item
+    }
+
+    private func callAction(_ title: String, _ entry: CallEntry, _ run: @escaping (CallEntry) -> Void) -> NSMenuItem {
+        let item = NSMenuItem(title: title, action: #selector(callClicked(_:)), keyEquivalent: "")
+        item.target = self
+        item.isEnabled = true
+        item.representedObject = CallClick(entry: entry, run: run)
+        return item
+    }
+
+    @objc private func callClicked(_ sender: NSMenuItem) {
+        guard let click = sender.representedObject as? CallClick else { return }
+        click.run(click.entry)
+    }
+
+    @objc private func openCallsFolderAction() { openCallsFolder?() }
+
+    /// `GET /test/calls/menu` — the submenu's titles as built now, without opening anything.
+    func callsMenuForTest() -> [String] {
+        callsItem()?.submenu?.items.map { $0.isSeparatorItem ? "---" : ($0.isAlternate ? "  alt: " : "") + $0.title } ?? []
+    }
+
     // MARK: - Rows
 
     /// Greyed: a readout, nothing to click.
@@ -1082,4 +1161,14 @@ final class StatusMenu: NSObject, NSMenuDelegate {
     }
 
     @objc private func quitAction() { NSApp.terminate(nil) }
+}
+
+/// What a call's menu item does, carried by the item itself.
+private final class CallClick: NSObject {
+    let entry: CallEntry
+    let run: (CallEntry) -> Void
+    init(entry: CallEntry, run: @escaping (CallEntry) -> Void) {
+        self.entry = entry
+        self.run = run
+    }
 }

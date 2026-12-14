@@ -15,6 +15,11 @@ import Foundation
 /// HOME_LAT=…  HOME_LON=…  HOME_RADIUS_M=150   # optional: no hotspot request at home
 /// HOTSPOT_PASSWORD=…                   # optional: only if the keychain lacks it
 /// INCLUDE=~/.some-other-secrets.env    # optional: merge another env file under these
+/// CALLS_DIR=~/Calls                    # 📞 optional: where the phone's call recordings land (docs/calls.md)
+/// PHONE_SERIAL_FILE=~/.phone-serial    # optional: the phone's ro.serialno (or PHONE_SERIAL=…), for the USB route
+/// CALLS_PYTHON=~/venv/bin/python       # a Python with mlx_whisper, numpy (+ onnxruntime for the voiceprint)
+/// CALLS_WHISPER_MODEL=~/models/whisper # optional: an mlx-whisper folder or repo; stock large-v3-turbo otherwise
+/// CALLS_SPEAKER_MODEL=…/wespeaker_resnet34_LM.onnx  CALLS_VOICEPRINT=…/voiceprint.npz  # optional: who spoke, by voice
 /// ```
 ///
 /// Without a phone address the phone features stay off; the network icon, the

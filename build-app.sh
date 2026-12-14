@@ -59,6 +59,9 @@ done
 iconutil -c icns "$ICONSET" -o "$CONTENTS/Resources/AppIcon.icns"
 rm -rf "$(dirname "$ICONSET")"
 cp "$BINARY" "$CONTENTS/MacOS/$APP_NAME"
+# 📞 The call transcriber, run by CallTranscriber with CALLS_PYTHON (docs/calls.md).
+mkdir -p "$CONTENTS/Resources/calls"
+cp "$DIR/tools/calls/call_transcribe.py" "$DIR/tools/calls/kaldi_fbank.py" "$CONTENTS/Resources/calls/"
 
 cat > "$CONTENTS/Info.plist" <<PLIST
 <?xml version="1.0" encoding="UTF-8"?>
@@ -102,4 +105,4 @@ fi
 codesign --force --sign "${SIGNING_IDENTITY:--}" "$APP_DIR"
 
 echo "✅ Installed $APP_DIR"
-echo "   Restart it with: pkill -f \"$APP_NAME\"; open \"$APP_DIR\""
+echo "   Restart it with: kill \$(cat /tmp/VictorNet.pid); open \"$APP_DIR\""

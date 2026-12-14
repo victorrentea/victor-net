@@ -41,12 +41,26 @@ enum ClipCrypto {
     }
 
     static func open(_ sealed: String, key: SymmetricKey) -> ClipEnvelope? {
+        guard let plain = openData(sealed, key: key) else { return nil }
+        return try? JSONDecoder().decode(ClipEnvelope.self, from: plain)
+    }
+
+    /// Any sealed JSON, not only a clip: the phone's `/calls` listing (`CallInbox`).
+    static func openData(_ sealed: String, key: SymmetricKey) -> Data? {
         var b64 = sealed.replacingOccurrences(of: "-", with: "+").replacingOccurrences(of: "_", with: "/")
         b64 += String(repeating: "=", count: (4 - b64.count % 4) % 4)
         guard let data = Data(base64Encoded: b64),
               let box = try? AES.GCM.SealedBox(combined: data),
               let plain = try? AES.GCM.open(box, using: key) else { return nil }
-        return try? JSONDecoder().decode(ClipEnvelope.self, from: plain)
+        return plain
+    }
+
+    /// What the phone does (`ClipSync.seal`); only the tests use it here.
+    static func sealData(_ plain: Data, key: SymmetricKey) throws -> String {
+        try AES.GCM.seal(plain, using: key).combined!.base64EncodedString()
+            .replacingOccurrences(of: "+", with: "-")
+            .replacingOccurrences(of: "/", with: "_")
+            .replacingOccurrences(of: "=", with: "")
     }
 }
 

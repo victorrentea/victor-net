@@ -49,9 +49,24 @@ final class ClipToast {
     func show(_ text: String) {
         let link = ClipToastPolicy.link(in: text)
         lastShown = (Date(), link != nil)
-        close()
-
         let (label, what) = ClipToastPolicy.line(text)
+        let buttons = link.map { url in [Button(title: "Open in Browser", primary: true) { NSWorkspace.shared.open(url) }] } ?? []
+        present(label: label, what: what, buttons: buttons,
+                stay: link == nil ? ClipToastPolicy.stay : ClipToastPolicy.stayWithLink)
+    }
+
+    /// One button of a toast; a click runs it and closes the toast.
+    struct Button {
+        let title: String
+        /// Filled with the accent colour; the others are plain.
+        var primary = false
+        let action: () -> Void
+    }
+
+    /// Any one-line toast: the bold label, the rest dimmed, buttons on the right, up for `stay`
+    /// seconds (kept while hovered). The 📞 "transcript ready" uses it too (`CallTranscriber`).
+    func present(label: String, what: String, buttons: [Button], stay: TimeInterval) {
+        close()
         let shown = NSMutableAttributedString(string: label, attributes: [
             .font: NSFont.boldSystemFont(ofSize: 12), .foregroundColor: NSColor.white])
         shown.append(NSAttributedString(string: " " + what, attributes: [
@@ -61,22 +76,22 @@ final class ClipToast {
         texts.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
 
         var row: [NSView] = [texts]
-        if let link {
-            let open = ToastButton(title: "Open in Browser") { [weak self] in
-                NSWorkspace.shared.open(link)
+        for b in buttons {
+            let button = ToastButton(title: b.title) { [weak self] in
+                b.action()
                 self?.close()
             }
             // Drawn by hand: a system button in a window that is never key looks disabled.
-            open.isBordered = false
-            open.wantsLayer = true
-            open.layer?.backgroundColor = NSColor.controlAccentColor.cgColor
-            open.layer?.cornerRadius = 6
-            open.attributedTitle = NSAttributedString(string: open.title, attributes: [
+            button.isBordered = false
+            button.wantsLayer = true
+            button.layer?.backgroundColor = (b.primary ? NSColor.controlAccentColor : NSColor.white.withAlphaComponent(0.18)).cgColor
+            button.layer?.cornerRadius = 6
+            button.attributedTitle = NSAttributedString(string: button.title, attributes: [
                 .foregroundColor: NSColor.white, .font: NSFont.systemFont(ofSize: 12, weight: .semibold)])
-            open.translatesAutoresizingMaskIntoConstraints = false
-            open.heightAnchor.constraint(equalToConstant: 26).isActive = true
-            open.widthAnchor.constraint(equalToConstant: open.intrinsicContentSize.width + 20).isActive = true
-            row.append(open)
+            button.translatesAutoresizingMaskIntoConstraints = false
+            button.heightAnchor.constraint(equalToConstant: 26).isActive = true
+            button.widthAnchor.constraint(equalToConstant: button.intrinsicContentSize.width + 20).isActive = true
+            row.append(button)
         }
         let stack = NSStackView(views: row)
         stack.orientation = .horizontal
@@ -85,7 +100,7 @@ final class ClipToast {
         stack.edgeInsets = NSEdgeInsets(top: 10, left: 14, bottom: 10, right: 12)
 
         let back = ToastView { [weak self] hovering in
-            hovering ? self?.timer?.invalidate() : self?.closeLater(link == nil ? ClipToastPolicy.stay : ClipToastPolicy.stayWithLink)
+            hovering ? self?.timer?.invalidate() : self?.closeLater(stay)
         }
         back.material = .hudWindow
         back.blendingMode = .behindWindow
@@ -126,7 +141,7 @@ final class ClipToast {
         p.orderFrontRegardless()
         NSAnimationContext.runAnimationGroup { $0.duration = 0.15; p.animator().alphaValue = 1 }
         panel = p
-        closeLater(link == nil ? ClipToastPolicy.stay : ClipToastPolicy.stayWithLink)
+        closeLater(stay)
     }
 
     /// The toast on screen, drawn to a PNG: a check that works with the display asleep.
