@@ -135,4 +135,11 @@ final class CallMenuPolicyTests: XCTestCase {
         let (label, what) = CallMenuPolicy.readyLine(meta, words: words)
         XCTAssertEqual("\(label) \(what)", "Call with 0700123456 - 7 words")
     }
+
+    func testAudioGoesThirtyDaysAfterTheTranscriptNeverWithout() {
+        let now = Date(timeIntervalSince1970: 1_800_000_000)
+        XCTAssertFalse(CallRetention.deleteAudio(transcriptWritten: nil, now: now, keepDays: 30))
+        XCTAssertFalse(CallRetention.deleteAudio(transcriptWritten: now.addingTimeInterval(-29 * 86_400), now: now, keepDays: 30))
+        XCTAssertTrue(CallRetention.deleteAudio(transcriptWritten: now.addingTimeInterval(-31 * 86_400), now: now, keepDays: 30))
+    }
 }

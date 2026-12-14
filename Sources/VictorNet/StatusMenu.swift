@@ -872,12 +872,16 @@ final class StatusMenu: NSObject, NSMenuDelegate {
             case .done: main.toolTip = e.meta.number.map { "\($0) — click for the transcript" }
             }
             sub.addItem(main)
-            let play = callAction("▶︎ Play " + CallMenuPolicy.title(e), e) { NSWorkspace.shared.open($0.audio) }
+            // The audio is gone 30 days after the transcript (CallRetention): then ⌥ has nothing to play.
+            let hasAudio = FileManager.default.fileExists(atPath: e.audio.path)
+            let play = callAction((hasAudio ? "▶︎ Play " : "No audio kept: ") + CallMenuPolicy.title(e), e) { NSWorkspace.shared.open($0.audio) }
+            play.isEnabled = hasAudio
             play.isAlternate = true
             play.keyEquivalentModifierMask = [.option]
             sub.addItem(play)
             let reveal = callAction("Reveal in Finder: " + CallMenuPolicy.title(e), e) {
-                NSWorkspace.shared.activateFileViewerSelecting([$0.audio])
+                let fm = FileManager.default
+                NSWorkspace.shared.activateFileViewerSelecting([fm.fileExists(atPath: $0.audio.path) ? $0.audio : $0.files.transcript])
             }
             reveal.isAlternate = true
             reveal.keyEquivalentModifierMask = [.command]

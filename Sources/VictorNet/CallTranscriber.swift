@@ -12,6 +12,17 @@ struct CallEntry: Equatable {
     var files: CallInboxPolicy.Files { CallInboxPolicy.Files(audio: audio) }
 }
 
+/// How long a call's audio outlives its transcript. Pure, so a test pins it.
+enum CallRetention {
+    static var audioKeepDays: Int { Int(Config.values["CALLS_AUDIO_KEEP_DAYS"] ?? "") ?? 30 }
+
+    /// Only with a transcript, and only once it is older than [audioKeepDays].
+    static func deleteAudio(transcriptWritten: Date?, now: Date, keepDays: Int = audioKeepDays) -> Bool {
+        guard let transcriptWritten else { return false }
+        return now.timeIntervalSince(transcriptWritten) > TimeInterval(keepDays) * 86_400
+    }
+}
+
 /// The menu's words for a call. No AppKit, so a test can pin them.
 enum CallMenuPolicy {
     static let shown = 15
@@ -88,7 +99,29 @@ final class CallTranscriber {
 
     /// The calls waiting from before this run: on disk, no transcript, not failed.
     func start() {
+        pruneAudio()
         for e in recent(limit: 200) where e.state == .queued { enqueue(e.audio) }
+    }
+
+    /// **Transcripts are kept forever, the audio is not** (Victor, 2026-12-14: *„recordurile audio -
+    /// nu; doar transcripturile"*). A call's `.m4a` is deleted [CallRetention.audioKeepDays] after
+    /// its transcript was written, and only once that transcript exists: a failed or waiting call
+    /// keeps its audio. Meta, transcript and segments are never touched.
+    func pruneAudio(now: Date = Date()) {
+        let fm = FileManager.default
+        let months = ((try? fm.contentsOfDirectory(atPath: root.path)) ?? [])
+            .filter { $0.range(of: #"^\d{4}-\d{2}$"#, options: .regularExpression) != nil }
+        var gone = 0
+        for month in months {
+            let folder = root.appendingPathComponent(month, isDirectory: true)
+            for name in (try? fm.contentsOfDirectory(atPath: folder.path)) ?? [] where name.hasSuffix(".m4a") {
+                let files = CallInboxPolicy.Files(audio: folder.appendingPathComponent(name))
+                let written = (try? fm.attributesOfItem(atPath: files.transcript.path))?[.modificationDate] as? Date
+                guard CallRetention.deleteAudio(transcriptWritten: written, now: now), current?.audio != files.audio else { continue }
+                if (try? fm.removeItem(at: files.audio)) != nil { gone += 1 }
+            }
+        }
+        if gone > 0 { netInfo("📞 deleted the audio of \(gone) call(s) transcribed over \(CallRetention.audioKeepDays) days ago; transcripts kept") }
     }
 
     func enqueue(_ audio: URL) {
@@ -130,7 +163,8 @@ final class CallTranscriber {
                       let meta = CallMeta.parse(data) else { return nil }
                 let id = String(name.dropLast(".json".count))
                 let files = CallInboxPolicy.Files(folder: folder, id: id)
-                guard fm.fileExists(atPath: files.audio.path) else { return nil }
+                // The audio goes 30 days after the transcript ([pruneAudio]); the call stays listed.
+                guard fm.fileExists(atPath: files.audio.path) || fm.fileExists(atPath: files.transcript.path) else { return nil }
                 return CallEntry(meta: meta, audio: files.audio, state: state(files))
             }
             out += entries.sorted { $0.meta.startedAt > $1.meta.startedAt }
@@ -261,6 +295,7 @@ final class CallTranscriber {
             if let data = FileManager.default.contents(atPath: files.meta.path), let meta = CallMeta.parse(data) {
                 onDone?(CallEntry(meta: meta, audio: audio, state: .done))
             }
+            pruneAudio()
         } else {
             let text = (why ?? "failed") + "\n\n" + stderrTail
             try? text.write(to: files.error, atomically: true, encoding: .utf8)

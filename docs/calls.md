@@ -28,9 +28,13 @@ other side, and the wire protocol: its `docs/call-recording.md`). Here: `CallInb
 - A call whose id is not a plain file name, or whose size or key is unusable, is left on the phone
   (`CallInboxPolicy.parseListing`). The serial queue fetches one call at a time.
 - `CALLS_DIR` defaults to `~/Calls`.
-- **Nothing here is ever deleted** (Victor, 2026-12-14: *„transcrierile … rămân pe disk toate, forever”*):
-  audio, meta, transcript and segments stay for good. Only the phone's copy ages out (30 days after
-  the Mac's ack). No code in Victor Net may add a cleanup of `CALLS_DIR`.
+- **Transcripts are kept forever, the audio is not** (Victor, 2026-12-14: *„recordurile audio - nu;
+  doar transcripturile … forever”*). `<id>.txt`, `<id>.segments.json` and `<id>.json` are never
+  deleted, and no code in Victor Net may add a cleanup of them. The `.m4a` goes
+  `CALLS_AUDIO_KEEP_DAYS` (30) days after its transcript was written (`CallRetention`,
+  `CallTranscriber.pruneAudio`, at start and after each transcript); a call that failed or still
+  waits keeps its audio. The call stays in the menu, with ⌥ ▶︎ greyed out. The phone's copy goes 30
+  days after the Mac's ack.
 
 ## Transcribing (`CallTranscriber` → `call_transcribe.py`)
 
