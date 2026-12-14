@@ -28,6 +28,9 @@ other side, and the wire protocol: its `docs/call-recording.md`). Here: `CallInb
 - A call whose id is not a plain file name, or whose size or key is unusable, is left on the phone
   (`CallInboxPolicy.parseListing`). The serial queue fetches one call at a time.
 - `CALLS_DIR` defaults to `~/Calls`.
+- **Nothing here is ever deleted** (Victor, 2026-12-14: *„transcrierile … rămân pe disk toate, forever”*):
+  audio, meta, transcript and segments stay for good. Only the phone's copy ages out (30 days after
+  the Mac's ack). No code in Victor Net may add a cleanup of `CALLS_DIR`.
 
 ## Transcribing (`CallTranscriber` → `call_transcribe.py`)
 
