@@ -65,7 +65,8 @@ final class ClipToast {
 
     /// Any one-line toast: the bold label, the rest dimmed, buttons on the right, up for `stay`
     /// seconds (kept while hovered). The 📞 "transcript ready" uses it too (`CallTranscriber`).
-    func present(label: String, what: String, buttons: [Button], stay: TimeInterval) {
+    /// `wrap`: the text may take up to three lines that wide (the ⚠️ link-stall alarm, `LinkStallWatch`).
+    func present(label: String, what: String, buttons: [Button], stay: TimeInterval, wrap: CGFloat? = nil) {
         close()
         let shown = NSMutableAttributedString(string: label, attributes: [
             .font: NSFont.boldSystemFont(ofSize: 12), .foregroundColor: NSColor.white])
@@ -74,6 +75,14 @@ final class ClipToast {
         let texts = NSTextField(labelWithAttributedString: shown)
         texts.lineBreakMode = .byTruncatingTail
         texts.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
+        if let wrap {
+            texts.lineBreakMode = .byWordWrapping
+            texts.usesSingleLineMode = false
+            texts.cell?.wraps = true
+            texts.maximumNumberOfLines = 3
+            texts.preferredMaxLayoutWidth = wrap
+            texts.widthAnchor.constraint(equalToConstant: wrap).isActive = true
+        }
 
         var row: [NSView] = [texts]
         for b in buttons {
@@ -115,7 +124,7 @@ final class ClipToast {
             stack.trailingAnchor.constraint(equalTo: back.trailingAnchor),
             stack.topAnchor.constraint(equalTo: back.topAnchor),
             stack.bottomAnchor.constraint(equalTo: back.bottomAnchor),
-            back.widthAnchor.constraint(lessThanOrEqualToConstant: 380),
+            back.widthAnchor.constraint(lessThanOrEqualToConstant: wrap == nil ? 380 : wrap! + 260),
         ])
         let size = stack.fittingSize
 

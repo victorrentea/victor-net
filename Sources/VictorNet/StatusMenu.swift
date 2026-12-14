@@ -33,6 +33,8 @@ final class StatusMenu: NSObject, NSMenuDelegate {
     var phoneBattery: (() -> PhoneBattery?)?
     /// The menu just opened — offline, that is when to ask the phone for its hotspot.
     var onOpen: (() -> Void)?
+    /// ⚠️ The link stalls again and again (`LinkStallWatch`): the row's title, status, second line, tooltip.
+    var linkStall: (() -> (title: String, status: String, detail: String, tooltip: String)?)?
 
 
     init(net: NetworkState, traffic: TrafficMonitor, phone: PhoneLink, roaming: PhoneRoamingMonitor, hotspot: HotspotFallback) {
@@ -225,8 +227,13 @@ final class StatusMenu: NSObject, NSMenuDelegate {
         // The hotspot button, the network in use with its numbers, the phone's SIMs with
         // theirs. Picking a Wi-Fi is macOS's own menu (Victor, 2026-11-12).
         MenuRowLayout.cellWidth = 0
+        let warnings = warningTexts()
+        fitWarnings(warnings)
         networkItems = networkSection()
         addLowBatteryRow(to: menu)
+        let warningViews = warningRows(warnings)
+        warningViews.forEach { menu.addItem(NSMenuItem(view: $0)) }
+        if !warningViews.isEmpty { menu.addItem(.separator()) }
         if Config.hasPhone, !Config.hotspotSSID.isEmpty {
             menu.addItem(hotspotButtonItem())
             // Right under Start, which it automates (Victor, 2026-11-12).
@@ -307,6 +314,69 @@ final class StatusMenu: NSObject, NSMenuDelegate {
         let b = phoneBattery?()
         row.setStatus(b.map { "\(PhoneBattery.age($0.readAt, now: Date()))\($0.via.map { " · \($0.rawValue)" } ?? "")" } ?? "", spinning: false)
     }
+
+    // MARK: - Warnings at the top: the link stalls, the hotspot on 2.4 GHz
+
+    /// One warning: a bold row with its status on the right, and a dimmed line under it.
+    struct Warning {
+        let title: String
+        let status: String
+        let detail: String
+        let tooltip: String
+    }
+
+    /// ⚠️ The link stalls (while `LinkStallWatch` holds an episode); ⚠️ the hotspot on 2.4 GHz, where
+    /// it shares the radio with Bluetooth (Victor, 2026-12-14: the venue's afternoon on channel 11).
+    /// A row only, no toast for the band alone.
+    private func warningTexts() -> [Warning] {
+        var out: [Warning] = []
+        if let s = linkStall?() {
+            out.append(Warning(title: s.title, status: s.status, detail: s.detail, tooltip: s.tooltip))
+        }
+        if net.onHotspot || net.simulatedChannel != nil, let ch = net.channel, ch.sharesBluetoothRadio {   // simulated: shown anywhere, to look at
+            out.append(Warning(title: "Hotspot on 2.4 GHz — shares the radio with Bluetooth",
+                               status: "", detail: "set Band to 5/6 GHz on the phone · Mac on ch \(ch.number)",
+                               tooltip: "The Mac joined the phone's hotspot on \(ch.label). On 2.4 GHz Wi-Fi and Bluetooth take "
+                                   + "turns on one radio: a Bluetooth page (a speaker that is not there) freezes the link. "
+                                   + "On the phone: Mobile Hotspot › Configure › Band → 5 GHz (or 6 GHz)."))
+        }
+        return out
+    }
+
+    private static let warningFont = NSFont.systemFont(ofSize: NSFont.systemFontSize, weight: .semibold)
+    private static let detailFont = NSFont.systemFont(ofSize: NSFont.smallSystemFontSize)
+
+    /// The menu widens for the warnings' whole text (as for the roaming rows): before any row is drawn.
+    private func fitWarnings(_ ws: [Warning]) {
+        for w in ws {
+            let title = (w.title as NSString).size(withAttributes: [.font: Self.warningFont]).width
+            let status = (w.status as NSString).size(withAttributes: [.font: NSFont.monospacedDigitSystemFont(ofSize: NSFont.systemFontSize - 1, weight: .regular)]).width
+            let detail = (w.detail as NSString).size(withAttributes: [.font: Self.detailFont]).width
+            let need = MenuRowLayout.nameX + max(title + (status > 0 ? status + 24 : 0), detail) + 12 + 30
+            MenuRowLayout.cellWidth = max(MenuRowLayout.cellWidth, need - (MenuRowLayout.nameX + MenuRowLayout.nameMin + 4 + 12))
+        }
+    }
+
+    private func warningRows(_ ws: [Warning]) -> [NSView] {
+        ws.flatMap { w -> [NSView] in
+            let row = MenuRowView(name: w.title, icon: Self.warningIcon, enabled: false, bold: true)
+            if !w.status.isEmpty { row.setStatus(w.status, spinning: false) }
+            row.toolTip = w.tooltip
+            let detail = MenuRowView(name: w.detail, enabled: false, dimmed: true)
+            detail.toolTip = w.tooltip
+            return [row, detail]
+        }
+    }
+
+    private static var warningIcon: NSImage? {
+        let img = NSImage(systemSymbolName: "exclamationmark.triangle.fill", accessibilityDescription: "Warning")?
+            .withSymbolConfiguration(NSImage.SymbolConfiguration(paletteColors: [.systemOrange]))
+        img?.isTemplate = false
+        return img
+    }
+
+    /// The toast's "Details": the menu opens, the warning on top.
+    func openFromToast() { statusItem.button?.performClick(nil) }
 
     private func speedTitle() -> String {
         if traffic.speedTestRunning { return "Testing speed…" }
@@ -425,12 +495,25 @@ final class StatusMenu: NSObject, NSMenuDelegate {
         let sims = zip(simEntries, simRowViews(simEntries, cell: cell)).flatMap { e, row in
             [NSMenuItem(view: row)] + simRoamingRows(e.name).map { NSMenuItem(view: $0) }
         }
+        // The radio the Mac is on with it (Victor, 2026-12-14): 2.4 GHz shares it with Bluetooth.
+        let band: [NSMenuItem] = hotspotJoined ? net.channel.map { [NSMenuItem(view: Self.bandRow($0))] } ?? [] : []
         let head = MenuRowView(name: Config.hotspotSSID, icon: Icons.hotspot(), checked: hotspotJoined, enabled: false)
-        frame(head, sims.compactMap { $0.view as? MenuRowView })
+        frame(head, (band + sims).compactMap { $0.view as? MenuRowView })
         batteryRow = head
         updateBattery()
         items.append(NSMenuItem(view: head))
-        return items + sims
+        return items + band + sims
+    }
+
+    /// "Wi-Fi 5 GHz · ch 36 · 80 MHz" under the hotspot's name; ⚠️ on 2.4 GHz.
+    private static func bandRow(_ ch: WifiChannel) -> MenuRowView {
+        let row = MenuRowView(name: "Wi-Fi \(ch.label)" + (ch.sharesBluetoothRadio ? " ⚠️" : ""),
+                              icon: NSImage(systemSymbolName: "wifi", accessibilityDescription: "Wi-Fi band"),
+                              enabled: false, indent: MenuRowLayout.simIndent)
+        row.toolTip = ch.sharesBluetoothRadio
+            ? "On 2.4 GHz the hotspot shares this Mac's radio with Bluetooth: set Band to 5/6 GHz on the phone"
+            : "The band and channel this Mac uses on the phone's hotspot"
+        return row
     }
 
     /// One SIM row under the hotspot, worked out before any row is drawn: its numbers set the menu's width.
@@ -958,12 +1041,15 @@ final class StatusMenu: NSObject, NSMenuDelegate {
         let samples = ["290↓KB/s\u{2009}⋅\u{2009}120↑KB/s\u{2009}⋅\u{2009}145↕︎ms\u{2009}⋅\u{2009}3 days",
                        "12.9↓MB/s\u{2009}⋅\u{2009}12.5↑MB/s\u{2009}⋅\u{2009}—↕︎ms\u{2009}⋅\u{2009}2 h"]
         MenuRowLayout.cellWidth = 0
+        let warnings = warningTexts()
+        fitWarnings(warnings)
         _ = networkRows()
         MenuRowLayout.cellWidth = max(MenuRowLayout.cellWidth, samples.map(MenuRowView.cellWidth).max() ?? 0)
         func views() -> [NSView] {
             // The hotspot button at the top, in each of its states.
             // The low battery's row first, as at the top of the menu, while it shows.
             var out: [NSView] = makeLowBatteryRow().map { [$0] } ?? []
+            out += warningRows(warnings)
             out += HotspotButton.allStates.map { b in
                 let row = MenuRowView(name: b.title, icon: Self.hotspotIcon(b))
                 row.setStatus(b == .asking ? "18s" : b == .starting ? "41s" : b == .airplane ? "retrying in 12s" : "", spinning: !b.clickable)
@@ -983,7 +1069,8 @@ final class StatusMenu: NSObject, NSMenuDelegate {
                                cell: { r, seen, unused in (unused && r.speedDown != nil ? "⚡\u{2009}" : "")
                                    + "\(TrafficPolicy.rate(unused ? r.speedDown ?? r.maxDown : r.maxDown))↓\u{2009}⋅\u{2009}\(TrafficPolicy.rate(r.maxUp))↑\u{2009}⋅\u{2009}\(Int(r.latencyMs ?? 0))↕︎ms\u{2009}⋅\u{2009}\(seen)" })
             // Each SIM's roaming allowance under it, from the phone's real reading.
-            let framed = zip(sims, simRows).flatMap { s, row in [row] + simRoamingRows(s.0.name) }
+            let framed = [Self.bandRow(WifiChannel(number: 36, bandRaw: 2, widthRaw: 3)!)]
+                + zip(sims, simRows).flatMap { s, row in [row] + simRoamingRows(s.0.name) }
             out += framed
             frame(head, framed)
             // Off: what each SIM gave here before, in grey.

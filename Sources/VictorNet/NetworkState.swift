@@ -108,6 +108,36 @@ enum NetworkLookPolicy {
     }
 }
 
+/// The radio the Mac is on (Victor, 2026-12-14): on 2.4 GHz the hotspot shares the radio with
+/// Bluetooth, and that afternoon a Bluetooth page every 3 minutes froze the link for 15–27 s.
+struct WifiChannel: Equatable {
+    enum Band: String { case ghz2 = "2.4 GHz", ghz5 = "5 GHz", ghz6 = "6 GHz" }
+    let number: Int
+    let band: Band
+    /// 20, 40, 80, 160, 320; nil when CoreWLAN does not say.
+    let widthMHz: Int?
+
+    /// From CoreWLAN's raw values (`CWChannelBand`: 1 = 2.4, 2 = 5, 3 = 6 GHz; `CWChannelWidth`:
+    /// 1…4 = 20…160 MHz, 5 = 320); an unknown band is read off the channel number.
+    init?(number: Int, bandRaw: Int, widthRaw: Int) {
+        guard number > 0 else { return nil }
+        self.number = number
+        switch bandRaw {
+        case 1: band = .ghz2
+        case 2: band = .ghz5
+        case 3: band = .ghz6
+        default: band = number <= 14 ? .ghz2 : .ghz5
+        }
+        widthMHz = [1: 20, 2: 40, 3: 80, 4: 160, 5: 320][widthRaw]
+    }
+
+    /// "2.4 GHz ch 11".
+    var short: String { "\(band.rawValue) ch \(number)" }
+    /// "5 GHz · ch 36 · 80 MHz".
+    var label: String { "\(band.rawValue) · ch \(number)" + (widthMHz.map { " · \($0) MHz" } ?? "") }
+    var sharesBluetoothRadio: Bool { band == .ghz2 }
+}
+
 /// The live reads behind the policy.
 final class NetworkState {
     static let unnamedKey = "wifi:?"
@@ -134,8 +164,13 @@ final class NetworkState {
         var ssid: String?
         var rssi: Int?
         var scan: [(ssid: String, rssi: Int, secure: Bool)] = []
+        var channel: WifiChannel?
         var at: Date?
     }
+
+    /// The channel the Mac is associated on; `GET /test/band/simulate/2.4|5|6|off` stands in for it.
+    var channel: WifiChannel? { simulatedChannel ?? (rssi == nil ? nil : snapshot.channel) }
+    var simulatedChannel: WifiChannel?
 
     private let lock = NSLock()
     private var _snapshot = WifiSnapshot()
@@ -165,6 +200,9 @@ final class NetworkState {
             let r = iface?.rssiValue() ?? 0
             s.rssi = r == 0 ? nil : r
             s.ssid = s.rssi == nil ? nil : iface?.ssid()
+            if s.rssi != nil, let c = iface?.wlanChannel() {
+                s.channel = WifiChannel(number: c.channelNumber, bandRaw: c.channelBand.rawValue, widthRaw: c.channelWidth.rawValue)
+            }
             var best: [String: (Int, Bool)] = [:]
             for n in iface?.cachedScanResults() ?? [] {
                 guard let ssid = n.ssid, !ssid.isEmpty else { continue }
@@ -305,6 +343,7 @@ final class NetworkState {
         }
         return ["look": lookName, "ssid": orNull(ssid), "rssi": orNull(rssi),
                 "wired": WiredLinkPolicy.title(wired), "on_hotspot": onHotspot, "scan": scanJSON,
+                "channel": orNull(channel?.label),
                 "wifi_read_age_s": orNull(snapshot.at.map { Int(Date().timeIntervalSince($0)) })]
     }
 }

@@ -68,6 +68,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private let callInbox = CallInbox(root: CallInbox.configuredRoot)
     private lazy var callTranscriber = CallTranscriber(root: callInbox.root)
     private var menu: StatusMenu?
+    private lazy var linkStall = LinkStallWatch(toast: clipSync.toast)
     private var http: HttpServer?
 
     private var lastSignalAsk: Date?
@@ -102,6 +103,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         traffic.onChange = { [weak self] in
             self?.net.refresh()
             self?.menu?.tick()
+            self?.linkStall.tick()
+        }
+        // ⚠️ Stalls that repeat on the link in use (docs/link-stalls.md).
+        linkStall.network = { [weak self] in self?.net.network }
+        linkStall.channel = { [weak self] in self?.net.channel }
+        linkStall.openMenu = { [weak self] in self?.menu?.openFromToast() }
+        linkStall.start()
+        traffic.onStall = { [weak self] from, to in self?.linkStall.stall(from: from, to: to, source: .probe) }
+        phone.onStall = { [weak self] from, to in self?.linkStall.stall(from: from, to: to, source: .phone) }
+        menu.linkStall = { [weak self] in
+            guard let self, let r = self.linkStall.row else { return nil }
+            return (r.title, r.status, r.detail, self.linkStall.tooltip ?? "")
         }
         traffic.start()
 
@@ -260,6 +273,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 o["phone_battery_bar"] = self.phoneBatteryBar.stateJSON
                 o["sim_switch_hint"] = self.menu?.switchHintJSON ?? [:]
                 o["menubar_tooltip"] = orNull(self.menu?.menuBarTooltip)
+                o["link_stall"] = ["active": self.linkStall.detector.active, "row": orNull(self.linkStall.row?.title)]
             }
             return (200, HttpServer.json(o))
         case "/test/hotspot":
@@ -284,6 +298,40 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 if (try? png.write(to: url)) != nil { out = url.path }
             }
             return (200, HttpServer.json(["ok": true, "png_bytes": png?.count ?? 0, "png": orNull(out)]))
+        case "/test/linkstall/state":
+            var o: [String: Any] = [:]
+            onMain { o = self.linkStall.stateJSON }
+            return (200, HttpServer.json(o))
+        case "/test/linkstall/simulate":
+            // n stalls, `every` s apart, `dur` s long, the last ending now: the alarm as it would fire.
+            let n = min(max(Int(query["n"] ?? "") ?? 4, 1), 20)
+            let every = min(max(Double(query["every"] ?? "") ?? 210, 10), 900)
+            let dur = min(max(Double(query["dur"] ?? "") ?? 14, 1), 300)
+            var png: Data?
+            var o: [String: Any] = [:]
+            onMain {
+                self.linkStall.simulate(n: n, every: every, dur: dur)
+                if query["png"] != nil { png = self.clipSync.toast.png() }
+                o = self.linkStall.stateJSON
+            }
+            var out: String?
+            if let png {
+                let url = FileManager.default.temporaryDirectory.appendingPathComponent("victor-net-linkstall-toast.png")
+                if (try? png.write(to: url)) != nil { out = url.path }
+            }
+            o["png"] = orNull(out)
+            return (200, HttpServer.json(o))
+        case "/test/linkstall/reset":
+            onMain { self.linkStall.reset() }
+            return (200, HttpServer.json(["ok": true]))
+        case let p where p.hasPrefix("/test/band/simulate/"):
+            // The channel the Mac is on, as if: 2.4 (ch 11), 5 (ch 36), 6 (ch 37); `off` = the real one.
+            let arg = String(p.dropFirst("/test/band/simulate/".count))
+            let ch: WifiChannel? = arg == "2.4" ? WifiChannel(number: 11, bandRaw: 1, widthRaw: 1)
+                : arg == "5" ? WifiChannel(number: 36, bandRaw: 2, widthRaw: 3)
+                : arg == "6" ? WifiChannel(number: 37, bandRaw: 3, widthRaw: 4) : nil
+            onMain { self.net.simulatedChannel = ch }
+            return (200, HttpServer.json(["simulated": orNull(ch?.label)]))
         case "/test/calls/state":
             var o: [String: Any] = ["inbox": callInbox.stateJSON]
             onMain {

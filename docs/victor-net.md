@@ -73,7 +73,8 @@ the menu is open — the hotspot comes up, say — the network rows are redrawn 
 ✓ wifi Hotel-G…   3.1↓MB/s ⋅ 0.4↑MB/s ⋅ 38↕︎ms ⋅ now │  ← **this network, now**: the one row left of the list, to hold against the SIMs;
                                                         Ethernet with the cable glyph; not there on the hotspot (its numbers are the data SIM's);
                                                         "Offline 4 min" in its place when offline; never clickable
-╭ ✓ ((o)) victor              🔋 63% ⚡ · 12s ago · BT │  ← the hotspot, framed with its SIMs (2026-11-08); ✓ while this Mac is on it; not clickable;
+╭ ✓ ((o)) victor              🔋 63% ⚡ · 12s ago · BT │
+│   wifi Wi-Fi 5 GHz · ch 36 · 80 MHz              │  ← the band the Mac is on, while on the hotspot (2026-12-14, docs/link-stalls.md)  ← the hotspot, framed with its SIMs (2026-11-08); ✓ while this Mac is on it; not clickable;
 │                                                       the phone's battery on its right (2026-11-12; a greyed row at the bottom before), its age
 │                                                       ticking and how it came: Hotspot (PhoneLink, 5 s), Wi-Fi (PhoneLan), BT (roaming poll), Internet (Railway)
 │     ⚠️ 1.2GB (9%) left at 20:30                  │  ← under each SIM, its roaming allowance on two lines (2026-11-12): what is left and when counted
@@ -139,6 +140,7 @@ Quit                                                ← no ⌘Q: its column wide
 - **No busiest-apps section for now** (Victor, 2026-10-20). `TrafficPolicy` still holds the
   `nettop -d` parsing (no `-P`: its pipe output is block-buffered and the per-process summary
   alone never filled the 4 KB buffer), ready for when it comes back.
+- **⚠️ Link stalls** and **⚠️ Hotspot on 2.4 GHz** at the top while they hold: docs/link-stalls.md.
 - **📵 Offline N min** at the top once two handshakes in a row failed (took over the row
   Victor Insomnia dropped on 2026-10-20).
 

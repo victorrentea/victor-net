@@ -30,6 +30,10 @@ import Network
 ///   GET /test/icon?look=away3|away-low|hotspot-gauge|hotspot-red|airplane|filling0.4 → that menu bar look (or the current one) 8×, light and dark, to a PNG
 ///   GET /test/menu/render              → the hotspot button's states and the menu's rows drawn to a PNG
 ///   GET /test/menu/open?close=4        → open the menu as a click would, closing itself
+///   GET /test/linkstall/state          → ⚠️ the stall detector: the stalls on the network in use, the episode, the last toast, its last log lines, the rule
+///   GET /test/linkstall/simulate?n=4&every=210&dur=14&png=1 → n stalls as if they had happened, the alarm decided as live (toast drawn to a PNG)
+///   GET /test/linkstall/reset          → forget the stalls, the episode and the toast's 30-min clock
+///   GET /test/band/simulate/2.4|5|6    → the Mac's Wi-Fi channel, as if (the band row, the 2.4 GHz warning on the hotspot); `off` = the real one
 ///   GET /test/calls/state              → 📞 the call inbox (route, last poll, errors), the transcriber (queue, current), the recent calls
 ///   GET /test/calls/poll               → ask the phone's /calls now
 ///   GET /test/calls/menu               → the 📞 Calls submenu's titles, built as if opened

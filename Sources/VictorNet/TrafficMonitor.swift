@@ -136,7 +136,8 @@ final class NetworkBook {
 final class LatencyProbe {
     private let queue = DispatchQueue(label: "ro.victorrentea.victor-net.latency", qos: .utility)
     private var timer: DispatchSourceTimer?
-    var onResult: ((Double?) -> Void)?
+    /// The handshake's time in ms (nil = failed), and when it began. Main thread.
+    var onResult: ((Double?, Date) -> Void)?
 
     func start() {
         let t = DispatchSource.makeTimerSource(queue: queue)
@@ -148,13 +149,14 @@ final class LatencyProbe {
 
     private func probe() {
         let began = DispatchTime.now()
+        let beganAt = Date()
         let conn = NWConnection(host: "1.1.1.1", port: 443, using: .tcp)
         var done = false
         let finish: (Double?) -> Void = { [weak self] ms in
             guard !done else { return }
             done = true
             conn.cancel()
-            RunLoop.main.perform(inModes: [.common]) { self?.onResult?(ms) }
+            RunLoop.main.perform(inModes: [.common]) { self?.onResult?(ms, beganAt) }
             CFRunLoopWakeUp(CFRunLoopGetMain())
         }
         conn.stateUpdateHandler = { state in
@@ -184,6 +186,9 @@ final class TrafficMonitor {
     private(set) var latency: [(at: Date, ms: Double)] = []
     private(set) var network: NetworkID?
     let book = NetworkBook()
+    /// A run of failed handshakes ended: from the first one's start to the answer (`LinkStall`). Main thread.
+    var onStall: ((Date, Date) -> Void)?
+    private var stallBegan: Date?
     /// Each successful handshake, ms (`SimLog`). Main thread.
     var onLatency: ((Double) -> Void)?
     private let probe = LatencyProbe()
@@ -208,15 +213,18 @@ final class TrafficMonitor {
         let t = Timer(timeInterval: 1, repeats: true) { [weak self] _ in self?.tick() }
         RunLoop.main.add(t, forMode: .common)
         timer = t
-        probe.onResult = { [weak self] ms in
+        probe.onResult = { [weak self] ms, began in
             guard let self else { return }
             guard let ms else {
                 if self.offlineSince == nil { self.offlineSince = Date() }
+                if self.stallBegan == nil { self.stallBegan = began }
                 return
             }
             if let since = self.offlineSince, Date().timeIntervalSince(since) > 10 {
                 netInfo("📶 back online after \(Int(Date().timeIntervalSince(since)))s")
             }
+            if let began = self.stallBegan { self.onStall?(began, Date()) }
+            self.stallBegan = nil
             self.offlineSince = nil
             self.onLatency?(ms)
             self.latency.append((Date(), ms))

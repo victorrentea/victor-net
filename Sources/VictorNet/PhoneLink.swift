@@ -222,6 +222,10 @@ final class PhoneLink {
     private var timer: Timer?
     private var inFlight = false
     private var lastError: String?
+    /// When the first request of the current run of timeouts was sent (`LinkStall`).
+    private var stallSentAt: Date?
+    /// A run of timed-out requests ended with an answer: from the first one's send to now. Main thread.
+    var onStall: ((Date, Date) -> Void)?
 
     /// The hotspot check, asked on every tick (from `NetworkState`).
     var onHotspot: () -> Bool = { false }
@@ -259,9 +263,11 @@ final class PhoneLink {
             signal = nil
             onSignal?(nil)
         }
-        guard onHotspot(), !inFlight, let gw = Self.gateway(),
+        guard onHotspot() else { stallSentAt = nil; return }
+        guard !inFlight, let gw = Self.gateway(),
               let url = URL(string: "http://\(gw):\(Config.phoneStatusPort)\(PhoneAuth.statusPath)") else { return }
         inFlight = true
+        let sent = Date()
         session.dataTask(with: url) { [weak self] data, _, error in
             RunLoop.main.perform(inModes: [.common]) {
                 guard let self else { return }
@@ -270,10 +276,17 @@ final class PhoneLink {
                     let why = error?.localizedDescription ?? "no answer"
                     if why != self.lastError { netInfo("📱 phone status: \(why)") }
                     self.lastError = why
+                    // Only a timeout is a stall: "offline" or "could not connect" is the network or the app gone.
+                    if (error as? URLError)?.code == .timedOut { self.stallSentAt = self.stallSentAt ?? sent }
+                    else { self.stallSentAt = nil }
                     return
                 }
                 if self.lastError != nil { netInfo("📱 phone status answering again") }
                 self.lastError = nil
+                if let since = self.stallSentAt {
+                    self.stallSentAt = nil
+                    self.onStall?(since, Date())
+                }
                 let (signal, reading) = PhoneStatusPolicy.parse(data, now: Date())
                 if let signal {
                     self.signal = signal

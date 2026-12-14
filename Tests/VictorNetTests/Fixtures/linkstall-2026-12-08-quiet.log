@@ -1,0 +1,70 @@
+00:59:50.8 📈 🛜 home → offline: new window
+02:16:16.5 📈 🛜 home → offline: new window
+03:50:24.0 📈 🛜 home → offline: new window
+04:32:19.5 📈 🛜 home → offline: new window
+05:24:02.3 📈 🛜 home → offline: new window
+05:53:32.6 📈 🛜 home → offline: new window
+06:23:41.0 📈 🛜 home → offline: new window
+06:52:54.1 📈 🛜 home → offline: new window
+07:00:20.1 📈 🛜 home → offline: new window
+07:40:15.1 📈 🛜 home → offline: new window
+07:48:24.0 📈 🛜 home → offline: new window
+08:12:09.1 📈 🛜 home → offline: new window
+08:15:11.4 📈 🛜 home → offline: new window
+09:08:17.8 📵 No internet after 4s (wake) — asking the phone for its hotspot
+09:08:26.8 📶 roaming (wake): 0.0 GB of 7.4 GB, today 0.0 GB
+09:08:32.0 📶 back online after 3201s
+09:08:36.9 📈 📱 phone → 📱 phone (yoxo): new window
+09:15:07.7 📶 back online after 32s
+09:30:12.1 📶 back online after 132s
+10:16:47.7 📱 phone status: The Internet connection appears to be offline.
+10:16:49.1 📈 📱 phone (yoxo) → offline: new window
+10:22:54.1 📈 🛜 venue → 📱 phone: new window
+10:23:01.2 📱 phone status answering again
+10:23:02.1 📈 📱 phone → 📱 phone (yoxo): new window
+10:23:02.3 📶 back online after 374s
+10:54:22.1 📈 📱 phone (yoxo) → 📱 phone (Vic): new window
+18:39:08.3 📈 📱 phone (Vic) → 📱 phone: new window
+18:39:09.3 📈 📱 phone → offline: new window
+18:39:18.3 📈 📱 phone → 📱 phone (Vic): new window
+18:39:18.4 📶 back online after 10s
+18:40:01.3 📵 roaming poll (wake) failed: the phone did not answer the Bluetooth page in 21.5s (-536870186) — out of range or switched off?
+18:49:25.9 📈 📱 phone (Vic) → 📱 phone: new window
+18:49:26.9 📈 📱 phone → offline: new window
+18:49:30.9 📈 📱 phone → 📱 phone (Vic): new window
+18:52:51.8 📈 📱 phone (Vic) → 📱 phone: new window
+18:52:55.8 📈 📱 phone → 📱 phone (Vic): new window
+18:55:26.6 📈 📱 phone (Vic) → 📱 phone: new window
+18:55:29.6 📈 📱 phone → 📱 phone (Vic): new window
+18:58:38.6 📈 📱 phone (Vic) → 📱 phone: new window
+18:58:40.6 📈 📱 phone → 📱 phone (Vic): new window
+19:03:43.8 📈 📱 phone (Vic) → 📱 phone: new window
+19:03:44.8 📈 📱 phone → offline: new window
+19:05:40.9 📈 📱 phone (Vic) → 📱 phone: new window
+19:05:45.9 📈 📱 phone → 📱 phone (Vic): new window
+19:08:14.8 📈 📱 phone (Vic) → 📱 phone: new window
+19:08:18.8 📈 📱 phone → 📱 phone (Vic): new window
+19:10:35.0 📈 📱 phone (Vic) → 📱 phone: new window
+19:10:36.0 📈 📱 phone → offline: new window
+19:10:39.0 📈 📱 phone → 📱 phone (Vic): new window
+19:28:23.0 📈 📱 phone (Vic) → 📱 phone: new window
+19:28:26.0 📈 📱 phone → 📱 phone (Vic): new window
+19:33:31.2 📈 📱 phone (Vic) → offline: new window
+19:33:34.2 📈 📱 phone → 📱 phone (Vic): new window
+19:46:05.0 📈 📱 phone (Vic) → 📱 phone: new window
+19:46:07.0 📈 📱 phone → 📱 phone (Vic): new window
+19:46:40.5 📶 roaming (wake): 0.0 GB of 13.4 GB, today 0.0 GB
+20:12:35.1 📈 📱 phone (Vic) → 📱 phone: new window
+20:12:36.0 📈 📱 phone → offline: new window
+20:12:39.0 📈 📱 phone → 📱 phone (Vic): new window
+20:33:24.6 📈 📱 phone (Vic) → 📱 phone: new window
+20:33:25.6 📈 📱 phone → offline: new window
+20:33:27.6 📈 📱 phone → 📱 phone (Vic): new window
+20:54:14.8 📈 📱 phone (Vic) → 📱 phone: new window
+20:54:16.8 📈 📱 phone → 📱 phone (Vic): new window
+20:54:29.9 📈 📱 phone (Vic) → 🛜 Wi-Fi: new window
+20:54:30.9 📈 🛜 Wi-Fi → 🛜 home: new window
+20:58:42.0 📈 🛜 home → offline: new window
+20:59:00.0 📈 🛜 home → Ethernet: new window
+20:59:28.4 📵 roaming poll (wake) failed: the phone did not answer the Bluetooth page in 16.4s (-536870186) — out of range or switched off?
+23:40:13.2 📈 Ethernet → 🛜 home: new window
