@@ -238,6 +238,30 @@ was used, so after ten quiet minutes on one SIM in one place the 10 MB ⚡ test 
 SIM there**, never on roaming data. Kept in `~/.victor-net/sim-places.json`; `GET /test/state` → `sim_log`. The manual
 measurements so far are in `victor-phone-addons/docs/sim-benchmarks.md`.
 
+### 📈 The hotspot's history, 5 minutes a line (2026-12-15)
+
+Victor, after a bad Zoom call on the hotspot: *"la câteva minute, poate cinci, să loghez calitatea
+semnalului GSM atunci când e folosit pe hotspot"*. `SimLog` keeps no times and the log only events,
+so nothing said afterwards how the link had been. `HotspotQualityLog`: **only while the Mac is on the
+hotspot**, one JSON line per 5-minute window of the wall clock (14:00, 14:05…) in
+`~/.victor-net/hotspot-quality.jsonl` (owner-only: it holds places), kept **90 days** (trimmed at
+start and once a day). A window closes early when the hotspot is left or the Mac sleeps; one shorter
+than 30 s with no handshake is dropped.
+
+- `t` (window start, local, with offset), `len_s`, `place` (`SimLogPolicy.place`)
+- the data SIM from the newest fresh `/status`: `sim`, `operator`, `net` (what the phone shows: 5G /
+  4G / 4G+), `bars`, `rsrp`, `sinr`, `signal_age_s`; `bars_min`, `sinr_min` over the window;
+  `other_sims` (their bars); `signal_stale: true` when that reading was older than 16 s at the close
+  (no signal fields at all when the window had none fresh)
+- `sims_seen`: a SIM switch inside a window is listed, the window is not split
+- `LatencyProbe`'s handshakes: `probes`, `fail`, `timeouts`, `p50_ms`, `p95_ms`, `max_ms`, `over_500ms`
+- `stalls`, `stall_max_s`: the link-stall detector's stalls (≥ 5 s) that ended in the window
+- `wifi` (band and channel to the phone), `down_Bps` / `up_Bps` (mean): a call shows as steady traffic both ways
+
+Pure part: `HotspotQualityPolicy` / `HotspotQualityWindow` (`HotspotQualityTests`). Read it with
+`tools/hotspot-quality [--date YYYY-MM-DD] [--since HH:MM]`. `GET /test/state` → `hotspot_quality`
+(the last line, the open window); `GET /test/hotspot-quality/flush` writes the open window now.
+
 **Under the hotspot's row, while it is in use: the phone's SIMs**, each with the menu bar's GSM bars, ✓ on
 the one carrying data, and the numbers the hotspot's row had: best ↓ ↑, latency, last used — filed per SIM
 (`sim:<name>` in `networks.json`; a SIM switch starts a new window, as a network switch does). The

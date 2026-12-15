@@ -61,6 +61,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private lazy var mediaPause = PhoneMediaPause(phone: phone)
     private lazy var clipSync = ClipSync(phone: phone)
     private lazy var simLog = SimLog(traffic: traffic)
+    private let hotspotQuality = HotspotQualityLog()
     private let hotspot = HotspotFallback()
     private lazy var preferredWifi = PreferredWifi(net: net, hotspot: hotspot)
     private var roamingData: RoamingDataWatch?
@@ -104,6 +105,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             self?.net.refresh()
             self?.menu?.tick()
             self?.linkStall.tick()
+            if let self { self.hotspotQuality.tick(down: self.traffic.down.samples.last?.value, up: self.traffic.up.samples.last?.value) }
         }
         // ⚠️ Stalls that repeat on the link in use (docs/link-stalls.md).
         linkStall.network = { [weak self] in self?.net.network }
@@ -182,6 +184,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         simLog.location = { [weak self] in self?.hotspot.lastLocationFix() }
         simLog.roaming = { [weak self] in self?.roaming.reading?.roamingNow ?? true }
         traffic.onLatency = { [weak self] ms in self?.simLog.latency(ms) }
+        // 📈 A line every 5 min on the hotspot (docs/victor-net.md).
+        hotspotQuality.onHotspot = { [weak self] in self?.net.onHotspot ?? false }
+        hotspotQuality.signal = { [weak self] in self?.net.phoneSignal }
+        hotspotQuality.place = { [weak self] in self?.simLog.place ?? "?" }
+        hotspotQuality.channel = { [weak self] in self?.net.channel?.short }
+        hotspotQuality.stalls = { [weak self] in
+            guard let d = self?.linkStall.detector, let key = d.network else { return [] }
+            return d.stalls[key] ?? []
+        }
+        traffic.onProbe = { [weak self] ms, began in self?.hotspotQuality.probe(ms, began: began) }
+        hotspotQuality.start()
         clipSync.onHotspot = { [weak self] in self?.net.onHotspot ?? false }
         clipSync.phoneInAirplane = { [weak self] in
             guard let self else { return false }
@@ -270,6 +283,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 o["clip"] = self.clipSync.stateJSON
                 o["calls"] = ["route": self.callInbox.stateJSON["route"] ?? NSNull(), "transcribing": orNull(self.callTranscriber.stateJSON["current"] as? String)]
                 o["sim_log"] = self.simLog.stateJSON
+                o["hotspot_quality"] = self.hotspotQuality.stateJSON
                 o["phone_battery_bar"] = self.phoneBatteryBar.stateJSON
                 o["sim_switch_hint"] = self.menu?.switchHintJSON ?? [:]
                 o["menubar_tooltip"] = orNull(self.menu?.menuBarTooltip)
@@ -320,6 +334,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 if (try? png.write(to: url)) != nil { out = url.path }
             }
             o["png"] = orNull(out)
+            return (200, HttpServer.json(o))
+        case "/test/hotspot-quality/flush":
+            // The window so far, written to the jsonl now; a new one starts.
+            var o: [String: Any] = [:]
+            onMain {
+                let wrote = self.hotspotQuality.flush() != nil
+                o = self.hotspotQuality.stateJSON
+                o["wrote"] = wrote
+            }
             return (200, HttpServer.json(o))
         case "/test/linkstall/reset":
             onMain { self.linkStall.reset() }

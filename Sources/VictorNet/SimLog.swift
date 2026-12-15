@@ -78,7 +78,7 @@ final class SimLog {
     }
 
     /// Where this Mac is: a fix older than an hour says nothing about the room it is in now.
-    private var place: String {
+    var place: String {
         guard let (fix, at) = location(), Date().timeIntervalSince(at) < 3600 else { return "?" }
         return SimLogPolicy.place(fix.coordinate)
     }

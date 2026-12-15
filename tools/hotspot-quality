@@ -1,0 +1,88 @@
+#!/usr/bin/env python3
+"""📈 The phone's hotspot, 5 minutes a line: ~/.victor-net/hotspot-quality.jsonl as a table.
+
+    tools/hotspot-quality                     # today
+    tools/hotspot-quality --date 2026-12-15
+    tools/hotspot-quality --since 12:30       # today from 12:30
+    tools/hotspot-quality --file other.jsonl
+
+Written by Victor Net (HotspotQualityLog) while the Mac is on the hotspot. docs/victor-net.md.
+"""
+import argparse
+import datetime as dt
+import json
+import os
+import sys
+
+DEFAULT = os.path.expanduser("~/.victor-net/hotspot-quality.jsonl")
+
+
+def cell(v, fmt="{}"):
+    return "" if v is None else fmt.format(v)
+
+
+def kbs(bps):
+    return "" if bps is None else f"{bps / 1000:.0f}"
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--date", help="YYYY-MM-DD (default: today)")
+    ap.add_argument("--since", help="HH:MM, that day")
+    ap.add_argument("--file", default=DEFAULT)
+    a = ap.parse_args()
+
+    day = a.date or dt.date.today().isoformat()
+    since = a.since or "00:00"
+    try:
+        lines = open(a.file, encoding="utf-8").read().splitlines()
+    except FileNotFoundError:
+        sys.exit(f"no log yet: {a.file}")
+
+    rows = []
+    for line in lines:
+        try:
+            r = json.loads(line)
+        except ValueError:
+            continue
+        t = r.get("t", "")
+        # Local time as written: the date and HH:MM are the first characters.
+        if t[:10] != day or t[11:16] < since:
+            continue
+        sim = r.get("sim") or "?"
+        seen = r.get("sims_seen") or []
+        if len(seen) > 1:
+            sim = "→".join(seen)
+        op = r.get("operator")
+        net = r.get("net") or ""
+        bars = cell(r.get("bars"))
+        if r.get("bars_min") is not None and r.get("bars_min") != r.get("bars"):
+            bars += f" ({r['bars_min']})"
+        if r.get("signal_stale"):
+            bars += " stale"
+        stalls = r.get("stalls", 0)
+        stall = f"{stalls}" + (f" ({r['stall_max_s']}s)" if stalls else "")
+        fail = r.get("fail", 0)
+        rows.append([
+            t[11:16], cell(r.get("len_s"), "{}s"), sim + (f" {op}" if op else ""), net, bars,
+            cell(r.get("rsrp")), cell(r.get("sinr")),
+            cell(r.get("p50_ms")), cell(r.get("p95_ms")), cell(r.get("max_ms")),
+            f"{fail}/{r.get('probes', 0)}" if fail else "", cell(r.get("over_500ms") or None),
+            stall if stalls else "", kbs(r.get("down_Bps")), kbs(r.get("up_Bps")),
+        ])
+
+    head = ["time", "len", "SIM", "net", "bars", "RSRP", "SINR", "p50", "p95", "max", "fail", ">500", "stalls", "↓kB/s", "↑kB/s"]
+    if not rows:
+        print(f"nothing on the hotspot on {day} since {since}")
+        return
+    right = set(range(5, len(head)))
+    w = [max(len(str(x)) for x in col) for col in zip(head, *rows)]
+    fmt = lambda row: "  ".join(str(x).rjust(w[i]) if i in right else str(x).ljust(w[i]) for i, x in enumerate(row))
+    print(f"📈 hotspot on {day} — latency ms (p50 p95 max), fail = failed/probes, stalls = count (longest)")
+    print(fmt(head))
+    for r in rows:
+        print(fmt(r))
+
+
+if __name__ == "__main__":
+    main()

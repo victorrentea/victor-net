@@ -191,6 +191,8 @@ final class TrafficMonitor {
     private var stallBegan: Date?
     /// Each successful handshake, ms (`SimLog`). Main thread.
     var onLatency: ((Double) -> Void)?
+    /// Every handshake, failed ones as nil, with when it began (`HotspotQualityLog`). Main thread.
+    var onProbe: ((Double?, Date) -> Void)?
     private let probe = LatencyProbe()
     private var timer: Timer?
     private var lastCounters: [String: (UInt32, UInt32)] = [:]
@@ -215,6 +217,7 @@ final class TrafficMonitor {
         timer = t
         probe.onResult = { [weak self] ms, began in
             guard let self else { return }
+            self.onProbe?(ms, began)
             guard let ms else {
                 if self.offlineSince == nil { self.offlineSince = Date() }
                 if self.stallBegan == nil { self.stallBegan = began }
