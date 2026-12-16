@@ -122,7 +122,10 @@ final class StatusMenu: NSObject, NSMenuDelegate {
     /// one is the phone): live on its hotspot, from its last answer (≤ 25 min) off it.
     func refreshIcon() {
         guard let button = statusItem.button else { return }
-        defer { addLowBattery(to: button) }
+        defer {
+            addLowBattery(to: button)
+            button.image = MenuBarInk.baked(button.image)
+        }
         var look = net.look
         let gauge = roamingGauge
         let alertReason = roamingAlertReason ?? roamingGaugeText
