@@ -27,18 +27,38 @@ enum CallRetention {
 enum CallMenuPolicy {
     static let shown = 15
 
-    /// `↙ Ion Popescu   Mon 14:02 · 3:12 ⏳`
-    static func title(_ e: CallEntry, now: Date = Date(), calendar: Calendar = .current) -> String {
+    /// `↙ Ion Popescu ⏳` on the left, `3h ago · 3:12` aligned right (Victor, 2026-12-19: how long
+    /// ago, then how long, in a column); the exact day and hour stay in the tooltip (`day`).
+    static func columns(_ e: CallEntry, now: Date = Date()) -> (left: String, right: String) {
         let arrow = e.meta.direction == "out" ? "↗" : e.meta.direction == "in" ? "↙" : "•"
-        var parts = ["\(arrow) \(e.meta.who)", "\(day(e.meta.startedAt, now: now, calendar: calendar))"]
-        if let d = e.meta.durationSec { parts.append(duration(d)) }
         let mark: String
         switch e.state {
         case .transcribing, .queued: mark = " ⏳"
         case .failed: mark = " ⚠️"
         case .done: mark = ""
         }
-        return parts.joined(separator: " · ") + mark
+        var right = [ago(e.meta.startedAt, now: now)]
+        if let d = e.meta.durationSec { right.append(duration(d)) }
+        return ("\(arrow) \(e.meta.who)\(mark)", right.joined(separator: " · "))
+    }
+
+    /// The two columns with a tab between: the menu puts a right-aligned tab stop there.
+    static func title(_ e: CallEntry, now: Date = Date()) -> String {
+        let c = columns(e, now: now)
+        return "\(c.left)\t\(c.right)"
+    }
+
+    /// `now`, `12m ago`, `3h ago`, `2d ago`, `3w ago`, `4mo ago`.
+    static func ago(_ date: Date, now: Date) -> String {
+        let s = max(0, Int(now.timeIntervalSince(date)))
+        switch s {
+        case ..<60: return "now"
+        case ..<3600: return "\(s / 60)m ago"
+        case ..<86_400: return "\(s / 3600)h ago"
+        case ..<(7 * 86_400): return "\(s / 86_400)d ago"
+        case ..<(30 * 86_400): return "\(s / (7 * 86_400))w ago"
+        default: return "\(s / (30 * 86_400))mo ago"
+        }
     }
 
     /// `14:02` today, `Yesterday 14:02`, `Mon 14:02` this week, `3 Dec 14:02` before.

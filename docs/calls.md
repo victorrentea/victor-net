@@ -100,16 +100,19 @@ phones in that test).
 ## The menu
 
 ```
-📞 Calls ›   ↙ Ana · 21:24 · 0:33                 ← click: the transcript; ⌥: ▶︎ play; ⌘: reveal in Finder
-             ↗ 0700 123 456 · Yesterday 09:05 · 3:12 ⏳   ← transcribing / waiting: a click plays the audio
-             ↙ Ion · Thu 18:00 · 1:02:05 ⚠️              ← failed: a click tries again, the reason in the tooltip
+📞 Calls ›   ↙ Ana                  6m ago · 0:33   ← click: the transcript; ⌥: ▶︎ play; ⌘: reveal in Finder
+             ↗ 0700 123 456 ⏳      1d ago · 3:12   ← transcribing / waiting: a click plays the audio
+             ↙ Ion ⚠️            4d ago · 1:02:05   ← failed: a click tries again, the reason in the tooltip
              ──────────
              ⌥ ▶︎ play the audio · ⌘ reveal in Finder    (greyed)
              Open Calls Folder
 ```
 
 The last 15, newest first, after the speed test and before the roaming group. The name is the
-call log's contact name, else the number. Native items, alternates on ⌥ / ⌘.
+call log's contact name, else the number. How long ago and how long it lasted sit in a
+right-aligned column (one right tab stop in each row's attributed title, past the widest name);
+the exact day and hour (`14:02`, `Yesterday 14:02`, `Mon 14:02`, `3 Dec 14:02`) are in the tooltip.
+Native items, alternates on ⌥ / ⌘.
 
 ## The overlay when a transcript is ready
 

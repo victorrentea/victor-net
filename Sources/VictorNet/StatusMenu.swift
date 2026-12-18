@@ -944,8 +944,11 @@ final class StatusMenu: NSObject, NSMenuDelegate {
         let sub = NSMenu()
         sub.autoenablesItems = false
         if entries.isEmpty { sub.addItem(info("No calls recorded yet")) }
+        let now = Date()
         for e in entries {
-            let main = callAction(CallMenuPolicy.title(e), e) { [weak self] e in
+            let cols = CallMenuPolicy.columns(e, now: now)
+            let when = CallMenuPolicy.day(e.meta.startedAt, now: now)
+            let main = callAction(cols, e) { [weak self] e in
                 switch e.state {
                 case .done: NSWorkspace.shared.open(e.files.transcript)
                 case .failed: self?.onCallRetry?(e)
@@ -953,19 +956,19 @@ final class StatusMenu: NSObject, NSMenuDelegate {
                 }
             }
             switch e.state {
-            case .failed(let why): main.toolTip = "Transcription failed — click to try again.\n\(why.prefix(400))"
-            case .queued, .transcribing: main.toolTip = "Transcribing… — click to play the audio"
-            case .done: main.toolTip = e.meta.number.map { "\($0) — click for the transcript" }
+            case .failed(let why): main.toolTip = "\(when) — transcription failed, click to try again.\n\(why.prefix(400))"
+            case .queued, .transcribing: main.toolTip = "\(when) — transcribing… click to play the audio"
+            case .done: main.toolTip = ([when] + [e.meta.number].compactMap { $0 }).joined(separator: " · ") + " — click for the transcript"
             }
             sub.addItem(main)
             // The audio is gone 30 days after the transcript (CallRetention): then ⌥ has nothing to play.
             let hasAudio = FileManager.default.fileExists(atPath: e.audio.path)
-            let play = callAction((hasAudio ? "▶︎ Play " : "No audio kept: ") + CallMenuPolicy.title(e), e) { NSWorkspace.shared.open($0.audio) }
+            let play = callAction(((hasAudio ? "▶︎ Play " : "No audio kept: ") + cols.left, cols.right), e) { NSWorkspace.shared.open($0.audio) }
             play.isEnabled = hasAudio
             play.isAlternate = true
             play.keyEquivalentModifierMask = [.option]
             sub.addItem(play)
-            let reveal = callAction("Reveal in Finder: " + CallMenuPolicy.title(e), e) {
+            let reveal = callAction(("Reveal in Finder: " + cols.left, cols.right), e) {
                 let fm = FileManager.default
                 NSWorkspace.shared.activateFileViewerSelecting([fm.fileExists(atPath: $0.audio.path) ? $0.audio : $0.files.transcript])
             }
@@ -973,6 +976,7 @@ final class StatusMenu: NSObject, NSMenuDelegate {
             reveal.keyEquivalentModifierMask = [.command]
             sub.addItem(reveal)
         }
+        alignRight(sub.items.filter { $0.representedObject is CallClick })
         sub.addItem(.separator())
         sub.addItem(info("⌥ ▶︎ play the audio · ⌘ reveal in Finder"))
         let folder = NSMenuItem(title: "Open Calls Folder", action: #selector(openCallsFolderAction), keyEquivalent: "")
@@ -982,12 +986,27 @@ final class StatusMenu: NSObject, NSMenuDelegate {
         return item
     }
 
-    private func callAction(_ title: String, _ entry: CallEntry, _ run: @escaping (CallEntry) -> Void) -> NSMenuItem {
-        let item = NSMenuItem(title: title, action: #selector(callClicked(_:)), keyEquivalent: "")
+    private func callAction(_ cols: (left: String, right: String), _ entry: CallEntry, _ run: @escaping (CallEntry) -> Void) -> NSMenuItem {
+        let item = NSMenuItem(title: "\(cols.left)\t\(cols.right)", action: #selector(callClicked(_:)), keyEquivalent: "")
         item.target = self
         item.isEnabled = true
         item.representedObject = CallClick(entry: entry, run: run)
         return item
+    }
+
+    /// `left⇥right` titles: one right-aligned tab stop past the widest left column plus the widest
+    /// right one, so the ago · duration column lines up on its right edge in every row (⌥/⌘ ones too).
+    private func alignRight(_ items: [NSMenuItem]) {
+        let font = NSFont.menuFont(ofSize: 0)
+        let width = { (s: Substring) in (String(s) as NSString).size(withAttributes: [.font: font]).width }
+        let split = items.map { $0.title.split(separator: "\t", maxSplits: 1, omittingEmptySubsequences: false) }
+        let left = split.map { width($0[0]) }.max() ?? 0
+        let right = split.map { $0.count > 1 ? width($0[1]) : 0 }.max() ?? 0
+        let style = NSMutableParagraphStyle()
+        style.tabStops = [NSTextTab(textAlignment: .right, location: ceil(left + 32 + right))]
+        for item in items {
+            item.attributedTitle = NSAttributedString(string: item.title, attributes: [.font: font, .paragraphStyle: style])
+        }
     }
 
     @objc private func callClicked(_ sender: NSMenuItem) {

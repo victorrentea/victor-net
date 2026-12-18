@@ -120,11 +120,14 @@ final class CallMenuPolicyTests: XCTestCase {
         let yesterday = cal.date(from: DateComponents(year: 2026, month: 12, day: 13, hour: 9, minute: 5))!
         let monday = cal.date(from: DateComponents(year: 2026, month: 12, day: 10, hour: 18, minute: 0))!
         let old = cal.date(from: DateComponents(year: 2026, month: 11, day: 3, hour: 8, minute: 7))!
-        XCTAssertEqual(CallMenuPolicy.title(entry(.done, at: today), now: now, calendar: cal), "↙ Ana · 21:24 · 3:12")
-        XCTAssertEqual(CallMenuPolicy.title(entry(.transcribing, name: nil, direction: "out", at: yesterday), now: now, calendar: cal),
-                       "↗ 0700123456 · Yesterday 09:05 · 3:12 ⏳")
-        XCTAssertEqual(CallMenuPolicy.title(entry(.failed("x"), at: monday, secs: 3725), now: now, calendar: cal), "↙ Ana · Thu 18:00 · 1:02:05 ⚠️")
-        XCTAssertEqual(CallMenuPolicy.title(entry(.queued, at: old, secs: nil), now: now, calendar: cal), "↙ Ana · 3 Nov 08:07 ⏳")
+        XCTAssertEqual(CallMenuPolicy.title(entry(.done, at: today), now: now), "↙ Ana\t6m ago · 3:12")
+        XCTAssertEqual(CallMenuPolicy.title(entry(.transcribing, name: nil, direction: "out", at: yesterday), now: now),
+                       "↗ 0700123456 ⏳\t1d ago · 3:12")
+        XCTAssertEqual(CallMenuPolicy.title(entry(.failed("x"), at: monday, secs: 3725), now: now), "↙ Ana ⚠️\t4d ago · 1:02:05")
+        XCTAssertEqual(CallMenuPolicy.title(entry(.queued, at: old, secs: nil), now: now), "↙ Ana ⏳\t1mo ago")
+        XCTAssertEqual(CallMenuPolicy.ago(now.addingTimeInterval(-20), now: now), "now")
+        XCTAssertEqual(CallMenuPolicy.ago(now.addingTimeInterval(-15 * 86_400), now: now), "2w ago")
+        XCTAssertEqual(CallMenuPolicy.day(monday, now: now, calendar: cal), "Thu 18:00")
     }
 
     func testTheReadyOverlaySaysWhoAndHowManyWords() {
